@@ -1,0 +1,22 @@
+name: Pack
+
+# Bootstrap: the real workflow arrives with the pipeline (pull request).
+# It is here only so that GitHub offers "Run workflow" (workflow_dispatch
+# needs the file on the default branch); run it on the pipeline's branch.
+on:
+  workflow_dispatch:
+    inputs:
+      sector:
+        description: Sector (a file of sectors/)
+        default: '91'
+        required: true
+      publish:
+        description: Publish the releases if every check passes
+        type: boolean
+        default: true
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Run this workflow on the branch that holds the pack pipeline."
