@@ -1,0 +1,14 @@
+{
+  "code": "91",
+  "name": "Essonne",
+  "boundary": { "admin_level": "6", "ref:INSEE": "91" },
+  "buffer_m": 15000,
+  "projected_crs": "EPSG:2154",
+  "ban_departments": ["91", "28", "45", "75", "77", "78", "92", "93", "94"],
+  "geofabrik_regions": ["ile-de-france", "centre"],
+  "mini": {
+    "name": "Étampes",
+    "center": { "lat": 48.4347, "lon": 2.1615 },
+    "side_m": 10000
+  }
+}
