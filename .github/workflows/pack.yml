@@ -1,8 +1,9 @@
 name: Pack
 
-# Bootstrap: the real workflow arrives with the pipeline (pull request).
-# It is here only so that GitHub offers "Run workflow" (workflow_dispatch
-# needs the file on the default branch); run it on the pipeline's branch.
+# Builds the pack of a sector (open data only), runs its quality gates and,
+# when they all pass, publishes it under a stable tag moved on each rebuild:
+# pack-91 (the whole sector) and pack-91-mini (≈ 10 km around Étampes, for the
+# app's tests). Release assets are flat: manifest.json, graph.bin, ban.sqlite…
 on:
   workflow_dispatch:
     inputs:
@@ -15,8 +16,113 @@ on:
         type: boolean
         default: true
 
+permissions:
+  contents: write
+
+concurrency:
+  group: pack-${{ inputs.sector }}
+  cancel-in-progress: false
+
 jobs:
   pack:
     runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      WORK: /mnt/work
+      SECTOR: ${{ inputs.sector }}
     steps:
-      - run: echo "Run this workflow on the branch that holds the pack pipeline."
+      - uses: actions/checkout@v4
+
+      - name: Disk space (OSM extracts, Planetiler sources, OSRM files)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
+          df -h / /mnt
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+          pip install -q -r requirements.txt
+          osmium --version | head -1
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Planetiler (latest release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(gh api repos/onthegomap/planetiler/releases/latest --jq .tag_name)
+          curl -sSfL -o planetiler.jar "https://github.com/onthegomap/planetiler/releases/download/$version/planetiler.jar"
+          echo "PLANETILER_VERSION=$version" >> "$GITHUB_ENV"
+          test -s planetiler.jar && echo "Planetiler $version, $(du -h planetiler.jar | cut -f1)"
+
+      - name: Month (cache key of Planetiler's sources)
+        run: echo "MONTH=$(date -u +%Y-%m)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v4
+        with:
+          path: /mnt/work/planetiler-data
+          key: planetiler-data-${{ env.MONTH }}
+          restore-keys: planetiler-data-
+
+      - name: Unit tests
+        run: python -m pytest -q tests
+
+      - name: Build and check the pack
+        run: |
+          set +e
+          python -m pack.build --sector "sectors/$SECTOR.json" --work "$WORK" \
+            --out out --mini-out out-mini --report report.md \
+            --planetiler planetiler.jar --planetiler-version "$PLANETILER_VERSION" \
+            --tiles-data "$WORK/planetiler-data"
+          code=$?
+          if [ -f report.md ]; then cat report.md >> "$GITHUB_STEP_SUMMARY"; fi
+          ls -la out out-mini || true
+          exit $code
+
+      - name: Report and manifests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pack-${{ inputs.sector }}-report
+          path: |
+            report.md
+            out/manifest.json
+            out-mini/manifest.json
+            out/extent.geojson
+          if-no-files-found: ignore
+
+      - name: Publish pack-${{ inputs.sector }} and pack-${{ inputs.sector }}-mini
+        if: success() && inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          publish() {
+            tag=$1 dir=$2 title=$3 notes=$4 latest=$5
+            git tag -f "$tag" "$GITHUB_SHA"
+            git push -f origin "refs/tags/$tag"
+            if gh release view "$tag" > /dev/null 2>&1; then
+              gh release edit "$tag" --title "$title" --notes-file "$notes" --latest="$latest"
+              gh release upload "$tag" "$dir"/* --clobber
+              # flat and exact: nothing left from an older build
+              for a in $(gh release view "$tag" --json assets --jq '.assets[].name'); do
+                [ -f "$dir/$a" ] || gh release delete-asset "$tag" "$a" -y
+              done
+            else
+              gh release create "$tag" "$dir"/* --title "$title" --notes-file "$notes" --latest="$latest"
+            fi
+          }
+          date=$(date -u +%Y-%m-%d)
+          { echo "Mini pack for the app's tests: graph and addresses in a square of about 10 km around Étampes,"
+            echo "cut from pack-$SECTOR built the same day. Same formats, same licences."
+            echo; echo '```json'; cat out-mini/manifest.json; echo '```'; } > notes-mini.md
+          publish "pack-$SECTOR" out "Pack $SECTOR · $date" report.md true
+          publish "pack-$SECTOR-mini" out-mini "Pack $SECTOR mini (tests) · $date" notes-mini.md false

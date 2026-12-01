@@ -1,0 +1,19 @@
+{
+  "about": "Shared cases: pack/normalize.py (podiatrix-packs) and lib/model/normalize.dart (podiatrix) must give exactly these outputs.",
+  "cases": [
+    ["Saint-Martin-d'Étampes", "saint martin d etampes"],
+    ["  12 bis, Rue  des Lilas.  ", "12 bis rue des lilas"],
+    ["ŒUVRE Sœur Ça Où", "oeuvre soeur ca ou"],
+    ["Allée de l’Église", "allee de l eglise"],
+    ["", ""],
+    ["!!!", ""],
+    ["Chalo-Saint-Mars", "chalo saint mars"],
+    ["Rue du Général de Gaulle", "rue du general de gaulle"],
+    ["91150 ÉTAMPES", "91150 etampes"],
+    ["Brières-les-Scellés", "brieres les scelles"],
+    ["Hameau de Vaudouleurs (Le)", "hameau de vaudouleurs le"],
+    ["Ëaî ïôü ÿñ æ", "eai iou yn ae"],
+    ["Straße", "stra e"],
+    ["rue\tdes\nPrés", "rue des pres"]
+  ]
+}
