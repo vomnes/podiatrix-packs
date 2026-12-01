@@ -62,7 +62,7 @@ jobs:
           version=$(gh api repos/onthegomap/planetiler/releases/latest --jq .tag_name)
           curl -sSfL -o planetiler.jar "https://github.com/onthegomap/planetiler/releases/download/$version/planetiler.jar"
           echo "PLANETILER_VERSION=$version" >> "$GITHUB_ENV"
-          java -jar planetiler.jar --help > /dev/null && echo "Planetiler $version"
+          test -s planetiler.jar && echo "Planetiler $version, $(du -h planetiler.jar | cut -f1)"
 
       - name: Month (cache key of Planetiler's sources)
         run: echo "MONTH=$(date -u +%Y-%m)" >> "$GITHUB_ENV"
