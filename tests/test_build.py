@@ -174,3 +174,12 @@ def test_a_narrower_band(built, tmp_path):
     with pytest.raises(SystemExit):
         build.main(['--sector', str(root / 'sector.json'), '--work', 'w', '--out', 'o', '--mini-out', 'm',
                     '--buffer-km', '40'])
+
+
+def test_an_empty_ban_file_has_no_row(tmp_path):
+    import gzip
+    from pack.ban import read_rows
+    empty = tmp_path / 'lieux-dits-99-beta.csv.gz'
+    with gzip.open(empty, 'wt') as f:
+        f.write('')
+    assert list(read_rows(str(empty), lieux_dits=True)) == []

@@ -63,7 +63,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
 
       - name: Planetiler (latest release)
         env:
@@ -71,7 +71,8 @@ jobs:
         run: |
           version=$(gh api repos/onthegomap/planetiler/releases/latest --jq .tag_name)
           curl -sSfL -o planetiler.jar "https://github.com/onthegomap/planetiler/releases/download/$version/planetiler.jar"
-          echo "PLANETILER_VERSION=$version" >> "$GITHUB_ENV"
+          # not PLANETILER_*: Planetiler reads those variables as its own options
+          echo "TILER_VERSION=$version" >> "$GITHUB_ENV"
           test -s planetiler.jar && echo "Planetiler $version, $(du -h planetiler.jar | cut -f1)"
 
       - name: Month (cache key of Planetiler's sources)
@@ -83,6 +84,17 @@ jobs:
           key: planetiler-data-${{ env.MONTH }}
           restore-keys: planetiler-data-
 
+      # The downloaded open data, kept for the day: a rebuild or a re-run the same
+      # day downloads nothing again (lighter on Geofabrik and adresse.data.gouv.fr).
+      - name: Day (cache key of the downloads)
+        run: echo "DAY=$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: /mnt/work/sources
+          key: sources-${{ inputs.sector }}-${{ env.DAY }}
+          restore-keys: sources-${{ inputs.sector }}-${{ env.DAY }}-
+
       - name: Unit tests
         run: python -m pytest -q tests
 
@@ -91,13 +103,20 @@ jobs:
           set +e
           python -m pack.build --sector "sectors/$SECTOR.json" --work "$WORK" \
             --out out --mini-out out-mini --report report.md \
-            --planetiler planetiler.jar --planetiler-version "$PLANETILER_VERSION" \
+            --planetiler planetiler.jar --planetiler-version "$TILER_VERSION" \
             --max-zoom "${{ inputs.max_zoom }}" --buffer-km "${{ inputs.buffer_km }}" \
             --tiles-data "$WORK/planetiler-data"
           code=$?
           if [ -f report.md ]; then cat report.md >> "$GITHUB_STEP_SUMMARY"; fi
           ls -la out/download out-mini/download || true
           exit $code
+
+      - uses: actions/cache/save@v4
+        if: always()
+        continue-on-error: true
+        with:
+          path: /mnt/work/sources
+          key: sources-${{ inputs.sector }}-${{ env.DAY }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Report and manifests
         if: always()

@@ -85,3 +85,62 @@ def test_poly_files(tmp_path):
                  '  2.6 48.6\n  2.4 48.6\nEND\nEND\n')
     g = read_poly(p)
     assert g.contains(shapely.Point(2.1, 48.1)) and not g.contains(shapely.Point(2.5, 48.5))
+
+
+def test_the_index_is_retried(monkeypatch):
+    import io
+    from pack import sources
+    calls = []
+
+    def flaky(url):
+        calls.append(url)
+        if len(calls) < 3:
+            raise OSError('Network is unreachable')
+        return io.BytesIO(b'{"features": []}')
+
+    monkeypatch.setattr(sources, '_open', flaky)
+    monkeypatch.setattr(sources.time, 'sleep', lambda s: None)
+    assert sources.fetch_json('https://example.invalid/index.json') == {'features': []}
+    assert len(calls) == 3
+
+
+def test_a_download_of_the_day_is_reused(tmp_path, monkeypatch):
+    import io
+    from pack import sources
+    calls = []
+
+    class Resp(io.BytesIO):
+        headers = {'Last-Modified': 'Mon, 07 Dec 2026 10:00:00 GMT'}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_open(url):
+        calls.append(url)
+        return Resp(b'osm data')
+
+    monkeypatch.setattr(sources, '_open', fake_open)
+    dest = tmp_path / 'sources/osm/x.osm.pbf'
+    first = sources.download('https://example.invalid/x.osm.pbf', dest)
+    second = sources.download('https://example.invalid/x.osm.pbf', dest)
+    assert len(calls) == 1 and second['reused'] and second['sha256'] == first['sha256']
+    index = tmp_path / 'sources/index.json'
+    monkeypatch.setattr(sources, '_open', lambda url: Resp(b'{"features": []}'))
+    sources.fetch_json('https://example.invalid/i.json', index)
+    monkeypatch.setattr(sources, '_open', lambda url: (_ for _ in ()).throw(OSError('offline')))
+    assert sources.fetch_json('https://example.invalid/i.json', index) == {'features': []}
+
+
+def test_ipv4_is_tried_first():
+    import socket
+    from pack import sources
+    fake = [(socket.AF_INET6, 1, 6, '', ('::1', 443, 0, 0)), (socket.AF_INET, 1, 6, '', ('127.0.0.1', 443))]
+    orig = sources._getaddrinfo
+    sources._getaddrinfo = lambda *a, **k: fake
+    try:
+        assert [r[0] for r in socket.getaddrinfo('x', 443)] == [socket.AF_INET, socket.AF_INET6]
+    finally:
+        sources._getaddrinfo = orig
