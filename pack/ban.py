@@ -84,7 +84,9 @@ def read_rows(path: str, lieux_dits: bool):
     opener = gzip.open if str(path).endswith('.gz') else open
     with opener(path, 'rt', encoding='utf-8', newline='') as f:
         reader = csv.reader(f, delimiter=';')
-        header = next(reader)
+        header = next(reader, None)
+        if header is None:
+            return                       # an empty file (some lieux-dits files are): no row, counted as such
         c = _columns(header, LIEU_DIT_COLUMNS if lieux_dits else ADDRESS_COLUMNS, str(path))
         for r in reader:
             if not r:
