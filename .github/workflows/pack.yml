@@ -11,6 +11,16 @@ on:
         description: Sector (a file of sectors/)
         default: '91'
         required: true
+      max_zoom:
+        description: Max zoom of the tiles (14 = every road; 13 = much smaller, no service roads)
+        type: choice
+        options: ['14', '13', '12']
+        default: '14'
+      buffer_km:
+        description: Band around the département, km (15 = the sector default)
+        type: choice
+        options: ['15', '10', '5']
+        default: '15'
       publish:
         description: Publish the releases if every check passes
         type: boolean
@@ -82,10 +92,11 @@ jobs:
           python -m pack.build --sector "sectors/$SECTOR.json" --work "$WORK" \
             --out out --mini-out out-mini --report report.md \
             --planetiler planetiler.jar --planetiler-version "$PLANETILER_VERSION" \
+            --max-zoom "${{ inputs.max_zoom }}" --buffer-km "${{ inputs.buffer_km }}" \
             --tiles-data "$WORK/planetiler-data"
           code=$?
           if [ -f report.md ]; then cat report.md >> "$GITHUB_STEP_SUMMARY"; fi
-          ls -la out out-mini || true
+          ls -la out/download out-mini/download || true
           exit $code
 
       - name: Report and manifests
@@ -95,8 +106,8 @@ jobs:
           name: pack-${{ inputs.sector }}-report
           path: |
             report.md
-            out/manifest.json
-            out-mini/manifest.json
+            out/download/manifest.json
+            out-mini/download/manifest.json
             out/extent.geojson
           if-no-files-found: ignore
 
@@ -124,5 +135,6 @@ jobs:
           { echo "Mini pack for the app's tests: graph and addresses in a square of about 10 km around Étampes,"
             echo "cut from pack-$SECTOR built the same day. Same formats, same licences."
             echo; echo '```json'; cat out-mini/manifest.json; echo '```'; } > notes-mini.md
-          publish "pack-$SECTOR" out "Pack $SECTOR · $date" report.md true
-          publish "pack-$SECTOR-mini" out-mini "Pack $SECTOR mini (tests) · $date" notes-mini.md false
+          # out/download: what the app downloads (manifest.json + one file each, gzipped when worth it)
+          publish "pack-$SECTOR" out/download "Pack $SECTOR · $date" report.md true
+          publish "pack-$SECTOR-mini" out-mini/download "Pack $SECTOR mini (tests) · $date" notes-mini.md false

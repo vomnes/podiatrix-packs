@@ -17,15 +17,18 @@ Le dépôt ne contient et ne publie **que des données ouvertes** (Base Adresse 
 | [`pack-91-mini`](../../releases/tag/pack-91-mini) | Graphe et adresses dans un carré d'environ 10 km autour d'Étampes, pour les tests de l'app |
 
 Chaque tag est **déplacé à chaque reconstruction**, et les fichiers de la release sont à plat :
-`https://github.com/vomnes/podiatrix-packs/releases/download/pack-91/manifest.json`, puis chaque fichier
-listé dans le manifeste, vérifié par son sha256.
+`https://github.com/vomnes/podiatrix-packs/releases/download/pack-91/manifest.json`, puis le
+fichier à télécharger de chaque entrée du manifeste (`download.name`). Pour alléger le téléchargement,
+ce fichier est la version gzip (`ban.sqlite.gz`, `graph.bin.gz`) quand elle fait gagner au moins 10 % ;
+les tuiles, déjà compressées, sont publiées telles quelles. L'app vérifie le sha256 du fichier
+téléchargé, le décompresse, puis vérifie le sha256 du fichier installé.
 
 | Fichier | Contenu |
 | --- | --- |
 | `manifest.json` | version de format (1), secteur, étendue, date, sources et licences, taille et sha256 de chaque fichier, chiffres et résultats des contrôles |
 | `ban.sqlite` | table `address(id, numero, suffixe, voie, code_postal, commune, lat, lon)`, lieux-dits compris (numéro vide), et table FTS5 `address_fts(text)` sur le texte normalisé ([`pack/normalize.py`](pack/normalize.py)) |
 | `graph.bin` | graphe routier pour voitures, arêtes orientées, non simplifié, plus grande composante fortement connexe (format décrit dans [`pack/graph.py`](pack/graph.py)) |
-| `map.mbtiles`, `map.pmtiles` | carte vectorielle (Planetiler, profil OpenMapTiles), couches `transportation`, `transportation_name`, `water`, `waterway`, `place`, `landcover`, zoom ≤ 14 ; les deux formats servent à un essai dans l'app, un seul sera gardé |
+| `map.mbtiles`, `map.pmtiles` | carte vectorielle (Planetiler, profil OpenMapTiles), couches `transportation`, `transportation_name`, `water`, `waterway`, `place`, `landcover`, zoom ≤ 14 par défaut (option `--max-zoom`) ; les deux formats servent à un essai dans l'app, un seul sera gardé |
 | `extent.geojson` | le contour de l'étendue |
 
 ## Construction
@@ -65,6 +68,22 @@ python -m pytest -q tests        # tests et construction d'un secteur fictif, ho
 python -m pack.build --sector sectors/91.json --work work --out out --mini-out out-mini \
   --skip-tiles --skip-osrm       # pack réel sans tuiles ni comparaison OSRM
 ```
+
+Options utiles :
+- `--planetiler planetiler.jar` : construit les tuiles (Java 21) ; `--skip-tiles` les saute.
+- `--max-zoom 13` : tuiles jusqu'au zoom 13 au lieu de 14 (de 10 à 14). Fichier bien plus léger ;
+  les tuiles perdent surtout les voies de service et les chemins. La carte zoome quand même plus loin sur le
+  téléphone, en étirant les dernières tuiles. Le choix se fait sur le téléphone (M0 b).
+- `--buffer-km 5` : largeur de la bande autour du département, de 0 à 30 km (15 par défaut, dans
+  `sectors/91.json`). Une bande plus étroite allège les trois fichiers ; la zone reste un
+  département entier plus une bande, jamais centrée sur un cabinet.
+- `--skip-osrm` : saute la comparaison avec OSRM (Docker).
+
+Ce qu'il faut publier est dans `out/download/` (et `out-mini/download/` pour le pack mini) :
+`manifest.json` et un fichier par entrée, à déposer tels quels dans la release `pack-91`
+(et `pack-91-mini`), par exemple avec `gh release upload pack-91 out/download/* --clobber`.
+Le rapport (`report.md`) donne pour chaque fichier sa taille sur le téléphone et sa taille à
+télécharger.
 
 ## Licences
 
