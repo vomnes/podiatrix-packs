@@ -31,9 +31,16 @@ def geofabrik_urls(index: dict, region_id: str) -> dict:
     raise LookupError(f'Geofabrik region "{region_id}" not in the index (close: {", ".join(close[:10])})')
 
 
-def fetch_json(url: str) -> dict:
-    with _open(url) as r:
-        return json.load(r)
+def fetch_json(url: str, tries: int = 4) -> dict:
+    """A small JSON file (the Geofabrik index), retried like the downloads."""
+    for attempt in range(tries):
+        try:
+            with _open(url) as r:
+                return json.load(r)
+        except OSError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(10 * 2 ** attempt)
 
 
 def _open(url: str):

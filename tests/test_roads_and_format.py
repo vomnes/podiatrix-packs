@@ -85,3 +85,20 @@ def test_poly_files(tmp_path):
                  '  2.6 48.6\n  2.4 48.6\nEND\nEND\n')
     g = read_poly(p)
     assert g.contains(shapely.Point(2.1, 48.1)) and not g.contains(shapely.Point(2.5, 48.5))
+
+
+def test_the_index_is_retried(monkeypatch):
+    import io
+    from pack import sources
+    calls = []
+
+    def flaky(url):
+        calls.append(url)
+        if len(calls) < 3:
+            raise OSError('Network is unreachable')
+        return io.BytesIO(b'{"features": []}')
+
+    monkeypatch.setattr(sources, '_open', flaky)
+    monkeypatch.setattr(sources.time, 'sleep', lambda s: None)
+    assert sources.fetch_json('https://example.invalid/index.json') == {'features': []}
+    assert len(calls) == 3
