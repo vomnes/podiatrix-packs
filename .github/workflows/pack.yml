@@ -83,6 +83,17 @@ jobs:
           key: planetiler-data-${{ env.MONTH }}
           restore-keys: planetiler-data-
 
+      # The downloaded open data, kept for the day: a rebuild or a re-run the same
+      # day downloads nothing again (lighter on Geofabrik and adresse.data.gouv.fr).
+      - name: Day (cache key of the downloads)
+        run: echo "DAY=$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: /mnt/work/sources
+          key: sources-${{ inputs.sector }}-${{ env.DAY }}
+          restore-keys: sources-${{ inputs.sector }}-${{ env.DAY }}-
+
       - name: Unit tests
         run: python -m pytest -q tests
 
@@ -98,6 +109,13 @@ jobs:
           if [ -f report.md ]; then cat report.md >> "$GITHUB_STEP_SUMMARY"; fi
           ls -la out/download out-mini/download || true
           exit $code
+
+      - uses: actions/cache/save@v4
+        if: always()
+        continue-on-error: true
+        with:
+          path: /mnt/work/sources
+          key: sources-${{ inputs.sector }}-${{ env.DAY }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Report and manifests
         if: always()

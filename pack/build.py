@@ -49,11 +49,12 @@ def fetch_sources(sector: dict, work: Path, args) -> tuple[list[str], list[str],
         recorded.append({'name': 'OpenStreetMap (local files)', 'licence': 'ODbL 1.0',
                          'files': [{'path': Path(p).name} for p in pbfs]})
     else:
-        index = sources.fetch_json(sources.GEOFABRIK_INDEX)
+        # downloads live in work/sources/ (cached by the CI for the day), derived files elsewhere
+        index = sources.fetch_json(sources.GEOFABRIK_INDEX, work / 'sources/geofabrik-index.json')
         pbfs, polys, files = [], [], []
         for region in sector['geofabrik_regions']:
             u = sources.geofabrik_urls(index, region)
-            pbf, poly = work / f'osm/{region}.osm.pbf', work / f'osm/{region}.poly'
+            pbf, poly = work / f'sources/osm/{region}.osm.pbf', work / f'sources/osm/{region}.poly'
             files.append(sources.download(u['pbf'], pbf))
             files.append(sources.download(u['poly'], poly))
             pbfs.append(str(pbf))
@@ -70,7 +71,7 @@ def fetch_sources(sector: dict, work: Path, args) -> tuple[list[str], list[str],
                 path = Path(args.ban_dir) / name
                 ban_records.append({'path': name})
             else:
-                path = work / 'ban' / name
+                path = work / 'sources/ban' / name
                 ban_records.append(sources.download(url, path))
             ban_files.append((dep, str(path), lieux_dits))
     recorded.append({'name': 'Base Adresse Nationale', 'licence': 'Licence Ouverte / Etalab 2.0',
