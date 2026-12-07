@@ -122,3 +122,55 @@ def test_our_times_as_the_app(built):
     a, b = (48.4, 2.1), (48.4, 2.1 + 3 * 0.003)
     t = our_times(g, [a, b], [(0, 1)], 'EPSG:2154')[0]
     assert t == pytest.approx(3 * 222.6 / (30 / 3.6), rel=0.02)
+
+
+def test_downloads_are_gzipped_when_worth_it(built):
+    import gzip
+    import hashlib
+    root, _, _ = built
+    m = json.loads((root / 'out/manifest.json').read_text())
+    dl = root / 'out/download'
+    assert json.loads((dl / 'manifest.json').read_text()) == m      # the same manifest is published
+    published = {p.name for p in dl.iterdir()}
+    assert published == {'manifest.json'} | {f['download']['name'] for f in m['files']}
+    for f in m['files']:
+        d = f['download']
+        data = (dl / d['name']).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == d['sha256'] and len(data) == d['size']
+        raw = gzip.decompress(data) if d['compression'] == 'gzip' else data
+        assert hashlib.sha256(raw).hexdigest() == f['sha256'] and len(raw) == f['size']
+    ban = next(f for f in m['files'] if f['name'] == 'ban.sqlite')
+    assert ban['download']['compression'] == 'gzip'
+    assert ban['download']['size'] < 0.9 * ban['size']
+    report = (root / 'report.md').read_text()
+    assert '**total**' in report and 'gzip' in report
+
+
+def test_gzip_is_reproducible(tmp_path):
+    from pack.manifest import prepare_download
+    src = tmp_path / 'a.bin'
+    src.write_bytes(b'route ' * 10000)
+    first = prepare_download(src, tmp_path / 'd1')
+    second = prepare_download(src, tmp_path / 'd2')
+    assert first == second and first['compression'] == 'gzip'
+    noise = tmp_path / 'n.bin'
+    noise.write_bytes(__import__('os').urandom(8192))   # like already compressed tiles
+    assert prepare_download(noise, tmp_path / 'd3')['compression'] is None   # not worth it: published as is
+
+
+def test_a_narrower_band(built, tmp_path):
+    root, _, _ = built
+    code = build.main(['--sector', str(root / 'sector.json'), '--work', str(tmp_path / 'work'),
+                       '--out', str(tmp_path / 'out'), '--mini-out', str(tmp_path / 'mini'),
+                       '--osm', str(root / 'sector.osm.pbf'), '--ban-dir', str(root / 'ban'),
+                       '--skip-tiles', '--skip-osrm', '--report', str(tmp_path / 'report.md'),
+                       '--buffer-km', '5'])
+    assert code == 0
+    narrow = json.loads((tmp_path / 'out/manifest.json').read_text())['extent']
+    wide = json.loads((root / 'out/manifest.json').read_text())['extent']
+    assert narrow['buffer_m'] == 5000 and wide['buffer_m'] == 15000
+    assert narrow['bbox'][0] > wide['bbox'][0] and narrow['bbox'][2] < wide['bbox'][2]
+    assert '+ 5 km' in narrow['description']
+    with pytest.raises(SystemExit):
+        build.main(['--sector', str(root / 'sector.json'), '--work', 'w', '--out', 'o', '--mini-out', 'm',
+                    '--buffer-km', '40'])

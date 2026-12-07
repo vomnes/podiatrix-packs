@@ -123,12 +123,18 @@ def main(argv=None) -> int:
     ap.add_argument('--tiles-data')
     ap.add_argument('--max-zoom', type=int, default=tiles.DEFAULT_MAX_ZOOM, choices=list(tiles.ZOOM_RANGE),
                     help='max zoom of the tiles (14 by default)')
+    ap.add_argument('--buffer-km', type=float, help='width of the band around the département, in km '
+                    '(0 to 30; default: the sector file, 15 km for the 91)')
     ap.add_argument('--skip-tiles', action='store_true')
     ap.add_argument('--skip-osrm', action='store_true')
     ap.add_argument('--report', default='report.md')
     args = ap.parse_args(argv)
 
     sector = json.loads(Path(args.sector).read_text(encoding='utf-8'))
+    if args.buffer_km is not None:
+        if not 0 <= args.buffer_km <= 30:
+            ap.error('--buffer-km must be between 0 and 30')
+        sector['buffer_m'] = round(args.buffer_km * 1000)
     code, crs = sector['code'], sector['projected_crs']
     work, out, mini_out = Path(args.work), Path(args.out), Path(args.mini_out)
     for d in (work, work / 'osm', out, mini_out):
