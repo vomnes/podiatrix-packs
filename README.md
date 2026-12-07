@@ -70,7 +70,7 @@ python -m pack.build --sector sectors/91.json --work work --out out --mini-out o
 ```
 
 Options utiles :
-- `--planetiler planetiler.jar` : construit les tuiles (Java 21) ; `--skip-tiles` les saute.
+- `--planetiler planetiler.jar` : construit les tuiles (Java 25) ; `--skip-tiles` les saute.
 - `--max-zoom 13` : tuiles jusqu'au zoom 13 au lieu de 14 (de 10 à 14). Fichier bien plus léger ;
   les tuiles perdent surtout les voies de service et les chemins. La carte zoome quand même plus loin sur le
   téléphone, en étirant les dernières tuiles. Le choix se fait sur le téléphone (M0 b).
