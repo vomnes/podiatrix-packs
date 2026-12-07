@@ -71,7 +71,8 @@ jobs:
         run: |
           version=$(gh api repos/onthegomap/planetiler/releases/latest --jq .tag_name)
           curl -sSfL -o planetiler.jar "https://github.com/onthegomap/planetiler/releases/download/$version/planetiler.jar"
-          echo "PLANETILER_VERSION=$version" >> "$GITHUB_ENV"
+          # not PLANETILER_*: Planetiler reads those variables as its own options
+          echo "TILER_VERSION=$version" >> "$GITHUB_ENV"
           test -s planetiler.jar && echo "Planetiler $version, $(du -h planetiler.jar | cut -f1)"
 
       - name: Month (cache key of Planetiler's sources)
@@ -102,7 +103,7 @@ jobs:
           set +e
           python -m pack.build --sector "sectors/$SECTOR.json" --work "$WORK" \
             --out out --mini-out out-mini --report report.md \
-            --planetiler planetiler.jar --planetiler-version "$PLANETILER_VERSION" \
+            --planetiler planetiler.jar --planetiler-version "$TILER_VERSION" \
             --max-zoom "${{ inputs.max_zoom }}" --buffer-km "${{ inputs.buffer_km }}" \
             --tiles-data "$WORK/planetiler-data"
           code=$?
