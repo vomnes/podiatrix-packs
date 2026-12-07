@@ -11,6 +11,11 @@ on:
         description: Sector (a file of sectors/)
         default: '91'
         required: true
+      max_zoom:
+        description: Max zoom of the tiles (14 = every road; 13 = much smaller, no service roads)
+        type: choice
+        options: ['14', '13', '12']
+        default: '14'
       publish:
         description: Publish the releases if every check passes
         type: boolean
@@ -82,6 +87,7 @@ jobs:
           python -m pack.build --sector "sectors/$SECTOR.json" --work "$WORK" \
             --out out --mini-out out-mini --report report.md \
             --planetiler planetiler.jar --planetiler-version "$PLANETILER_VERSION" \
+            --max-zoom "${{ inputs.max_zoom }}" \
             --tiles-data "$WORK/planetiler-data"
           code=$?
           if [ -f report.md ]; then cat report.md >> "$GITHUB_STEP_SUMMARY"; fi

@@ -20,6 +20,8 @@ def summary(title: str, manifest: dict, steps: list, mini: dict | None = None) -
                        ('edges', 'graph edges')):
         if key in s:
             lines.append(f'| {label} | {s[key]:,} |'.replace(',', ' '))
+    if 'tiles_max_zoom' in s:
+        lines.append(f'| max zoom of the tiles | {s["tiles_max_zoom"]} |')
     if 'departments_touching' in s:
         lines.append(f'| départements touching the extent | {", ".join(s["departments_touching"])} |')
     lines += ['', '| Check | | Details |', '| --- | --- | --- |']

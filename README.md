@@ -25,7 +25,7 @@ listé dans le manifeste, vérifié par son sha256.
 | `manifest.json` | version de format (1), secteur, étendue, date, sources et licences, taille et sha256 de chaque fichier, chiffres et résultats des contrôles |
 | `ban.sqlite` | table `address(id, numero, suffixe, voie, code_postal, commune, lat, lon)`, lieux-dits compris (numéro vide), et table FTS5 `address_fts(text)` sur le texte normalisé ([`pack/normalize.py`](pack/normalize.py)) |
 | `graph.bin` | graphe routier pour voitures, arêtes orientées, non simplifié, plus grande composante fortement connexe (format décrit dans [`pack/graph.py`](pack/graph.py)) |
-| `map.mbtiles`, `map.pmtiles` | carte vectorielle (Planetiler, profil OpenMapTiles), couches `transportation`, `transportation_name`, `water`, `waterway`, `place`, `landcover`, zoom ≤ 14 ; les deux formats servent à un essai dans l'app, un seul sera gardé |
+| `map.mbtiles`, `map.pmtiles` | carte vectorielle (Planetiler, profil OpenMapTiles), couches `transportation`, `transportation_name`, `water`, `waterway`, `place`, `landcover`, zoom ≤ 14 par défaut (option `--max-zoom`) ; les deux formats servent à un essai dans l'app, un seul sera gardé |
 | `extent.geojson` | le contour de l'étendue |
 
 ## Construction
@@ -65,6 +65,13 @@ python -m pytest -q tests        # tests et construction d'un secteur fictif, ho
 python -m pack.build --sector sectors/91.json --work work --out out --mini-out out-mini \
   --skip-tiles --skip-osrm       # pack réel sans tuiles ni comparaison OSRM
 ```
+
+Options utiles :
+- `--planetiler planetiler.jar` : construit les tuiles (Java 21) ; `--skip-tiles` les saute.
+- `--max-zoom 13` : tuiles jusqu'au zoom 13 au lieu de 14 (de 10 à 14). Fichier bien plus léger ;
+  les tuiles perdent surtout les voies de service et les chemins. La carte zoome quand même plus loin sur le
+  téléphone, en étirant les dernières tuiles. Le choix se fait sur le téléphone (M0 b).
+- `--skip-osrm` : saute la comparaison avec OSRM (Docker).
 
 ## Licences
 

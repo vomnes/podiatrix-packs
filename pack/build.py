@@ -121,6 +121,8 @@ def main(argv=None) -> int:
     ap.add_argument('--planetiler')
     ap.add_argument('--planetiler-version', default='')
     ap.add_argument('--tiles-data')
+    ap.add_argument('--max-zoom', type=int, default=tiles.DEFAULT_MAX_ZOOM, choices=list(tiles.ZOOM_RANGE),
+                    help='max zoom of the tiles (14 by default)')
     ap.add_argument('--skip-tiles', action='store_true')
     ap.add_argument('--skip-osrm', action='store_true')
     ap.add_argument('--report', default='report.md')
@@ -186,10 +188,11 @@ def main(argv=None) -> int:
         data = args.tiles_data or str(work / 'planetiler-data')
         for name in ('map.mbtiles', 'map.pmtiles'):
             steps.run(name, tiles.planetiler, args.planetiler, str(sector_pbf), str(out / name), bounds,
-                      data, str(work / 'planetiler-tmp'))
+                      data, str(work / 'planetiler-tmp'), args.max_zoom)
+        stats['tiles_max_zoom'] = args.max_zoom
         recorded.append({'name': 'Planetiler, OpenMapTiles profile', 'licence': 'schema CC-BY 4.0',
                          'attribution': '© OpenMapTiles', 'version': args.planetiler_version,
-                         'layers': tiles.LAYERS, 'max_zoom': tiles.MAX_ZOOM})
+                         'layers': tiles.LAYERS, 'max_zoom': args.max_zoom})
 
     sector_info = {'code': code, 'name': sector['name']}
     extent_info = {'description': f'département {code} (OSM boundary admin_level=6, ref:INSEE={code}) '
